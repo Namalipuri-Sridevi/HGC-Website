@@ -7,6 +7,7 @@ export type ColorFamily =
   | 'yellow'
   | 'orange'
   | 'red'
+  | 'pink'
   | 'blue'
   | 'violet'
   | 'green'
@@ -125,6 +126,14 @@ export function detectProductColor(p: Product): ColorFamily {
 
   const text = `${p.name} ${p.ciNumber}`.toUpperCase();
 
+  // Prefer the catalogue's actual shade swatch over broad product-name labels.
+  // This prevents names such as MAGENTA or PINK from being collapsed into RED.
+  const swatch = hexToHsl(p.darkHex) || hexToHsl(p.lightHex);
+  if (swatch && swatch.s >= 0.16 && swatch.l >= 0.12) {
+    if (swatch.h >= 315 && swatch.h < 355) return 'pink';
+    if (swatch.h >= 260 && swatch.h < 315) return 'violet';
+  }
+
   // 1. Semantic Name & CI Keyword Analysis
   if (
     text.includes('YELLOW') ||
@@ -222,7 +231,7 @@ export function detectProductColor(p: Product): ColorFamily {
   }
 
   // 2. Chromatic Hex Color Analysis
-  const hsl = hexToHsl(p.darkHex);
+  const hsl = hexToHsl(p.darkHex) || hexToHsl(p.lightHex);
   if (!hsl) return 'other';
 
   if (hsl.s < 0.12 || hsl.l < 0.12) {
@@ -230,13 +239,13 @@ export function detectProductColor(p: Product): ColorFamily {
   }
 
   const h = hsl.h;
-  if (h < 18 || h >= 345) return 'red';
+  if (h < 18 || h >= 355) return 'red';
   if (h >= 18 && h < 45) return hsl.l < 0.35 ? 'brown' : 'orange';
   if (h >= 45 && h < 75) return 'yellow';
   if (h >= 75 && h < 165) return 'green';
   if (h >= 165 && h < 260) return 'blue';
   if (h >= 260 && h < 315) return 'violet';
-  if (h >= 315 && h < 345) return 'red';
+  if (h >= 315 && h < 355) return 'pink';
 
   return 'other';
 }
@@ -259,7 +268,7 @@ export function parseUserQuery(
     if (s.includes('yellow')) detectedColors.add('yellow');
     if (s.includes('orange')) detectedColors.add('orange');
     if (s.includes('red') || s.includes('scarlet')) detectedColors.add('red');
-    if (s.includes('pink') || s.includes('magenta')) detectedColors.add('red');
+    if (s.includes('pink') || s.includes('magenta') || s.includes('rani')) detectedColors.add('pink');
     if (s.includes('blue') || s.includes('navy')) detectedColors.add('blue');
     if (s.includes('green') || s.includes('olive')) detectedColors.add('green');
     if (s.includes('violet') || s.includes('purple')) detectedColors.add('violet');
@@ -275,18 +284,10 @@ export function parseUserQuery(
     detectedColors.add('orange');
   }
   if (
-    q.includes('red') ||
-    q.includes('scarlet') ||
-    q.includes('crimson') ||
-    q.includes('maroon') ||
-    q.includes('rubine') ||
-    q.includes('bordeaux') ||
-    q.includes('pink') ||
-    q.includes('rose') ||
-    q.includes('magenta')
-  ) {
-    detectedColors.add('red');
-  }
+    q.includes('red') || q.includes('scarlet') || q.includes('crimson') ||
+    q.includes('maroon') || q.includes('rubine') || q.includes('bordeaux') || q.includes('rose')
+  ) detectedColors.add('red');
+  if (q.includes('pink') || q.includes('magenta') || q.includes('rani')) detectedColors.add('pink');
   if (
     q.includes('blue') ||
     q.includes('navy') ||
@@ -300,7 +301,7 @@ export function parseUserQuery(
   if (q.includes('green') || q.includes('olive')) {
     detectedColors.add('green');
   }
-  if (q.includes('violet') || q.includes('purple') || q.includes('lilac') || q.includes('mauve')) {
+  if (q.includes('violet') || q.includes('purple') || q.includes('purplish') || q.includes('lilac') || q.includes('mauve')) {
     detectedColors.add('violet');
   }
   if (q.includes('brown') || q.includes('chocolate') || q.includes('khaki') || q.includes('khakhi')) {
