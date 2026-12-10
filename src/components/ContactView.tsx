@@ -26,7 +26,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onSuccessToast }) => {
         marketing_opt_in: marketingOptIn,
       });
       const message = `Hello H. Gokaldas & Co.,\n\n*Product / Commercial Enquiry*\n*Name / Company:* ${name.trim()}\n*Phone / WhatsApp:* ${phone.trim() || 'Not provided'}\n*Requirement:* ${requirement.trim()}`;
-      window.open(`https://wa.me/919100112561?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+      window.location.href = `https://wa.me/919100112561?text=${encodeURIComponent(message)}`;
       onSuccessToast('Your enquiry has been saved. WhatsApp is opening for direct contact.');
       setName('');
       setPhone('');
