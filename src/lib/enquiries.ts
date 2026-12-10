@@ -29,7 +29,7 @@ export async function submitEnquiry(input: EnquiryInput): Promise<{ id: string; 
       apikey: anonKey,
       Authorization: `Bearer ${anonKey}`,
       'Content-Type': 'application/json',
-      Prefer: 'return=minimal',
+      Prefer: 'return=representation',
     },
     body: JSON.stringify({
       ...input,
@@ -46,5 +46,10 @@ export async function submitEnquiry(input: EnquiryInput): Promise<{ id: string; 
     throw new Error('We could not save your enquiry. Please try again or contact HGC directly.');
   }
 
-  return { id: 'saved', created_at: new Date().toISOString() };
+  const rows = await response.json();
+  const saved = Array.isArray(rows) ? rows[0] : null;
+  if (!saved?.id) {
+    throw new Error('Supabase did not confirm the saved enquiry. Please try again.');
+  }
+  return { id: saved.id, created_at: saved.created_at || new Date().toISOString() };
 }
