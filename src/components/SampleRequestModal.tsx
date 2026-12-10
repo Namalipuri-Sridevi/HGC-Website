@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Product } from '../data/catalog.ts';
+import { submitEnquiry } from '../lib/enquiries.ts';
 
 interface SampleRequestModalProps {
   product: Product | null;
@@ -25,6 +26,7 @@ export const SampleRequestModal: React.FC<SampleRequestModalProps> = ({
     application: 'Textile Fabric Dyeing',
     quantity: 'Sample (50g - 500g)',
     notes: '',
+    marketingOptIn: false,
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -42,17 +44,32 @@ export const SampleRequestModal: React.FC<SampleRequestModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
-
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      await submitEnquiry({
+        name: formData.contactPerson.trim(),
+        company_name: formData.companyName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        city: formData.city.trim(),
+        product_name: formData.productName.trim(),
+        product_ci_number: formData.ciNumber.trim() || undefined,
+        enquiry_type: formData.quantity.toLowerCase().includes('price') ? 'quotation' : 'sample',
+        quantity_requirement: formData.quantity,
+        application: formData.application,
+        message: formData.notes.trim() || undefined,
+        marketing_opt_in: formData.marketingOptIn,
+      });
       onClose();
-      onSuccessToast(
-        `Thank you! Your sample/quote request for ${formData.productName || 'our dyes'} has been sent to H. Gokaldas & Co. Secunderabad.`
-      );
-    }, 600);
+      onSuccessToast(`Your request for ${formData.productName || 'our products'} has been saved. HGC will contact you shortly.`);
+    } catch (error) {
+      onSuccessToast(error instanceof Error ? error.message : 'Unable to save your request. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -208,6 +225,10 @@ export const SampleRequestModal: React.FC<SampleRequestModalProps> = ({
             ></textarea>
           </div>
 
+          <label className="flex items-start gap-2 text-xs text-stone-500">
+            <input type="checkbox" checked={formData.marketingOptIn} onChange={(e) => setFormData({ ...formData, marketingOptIn: e.target.checked })} className="mt-0.5 accent-[#098549]" />
+            <span>I agree to receive occasional product updates and marketing messages from HGC on WhatsApp. I can opt out anytime.</span>
+          </label>
           {/* Submit Row */}
           <div className="pt-2 flex items-center justify-end gap-3">
             <button
