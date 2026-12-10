@@ -17,6 +17,13 @@ export const ContactView: React.FC<ContactViewProps> = ({ onSuccessToast }) => {
     e.preventDefault();
     if (!name.trim() || !requirement.trim() || submitting) return;
     setSubmitting(true);
+
+    // Open WhatsApp immediately from the user's click so a database/API
+    // failure cannot block the customer from contacting HGC.
+    const message = `Hello H. Gokaldas & Co.,\\n\\n*Product / Commercial Enquiry*\\n*Name / Company:* ${name.trim()}\\n*Phone / WhatsApp:* ${phone.trim() || 'Not provided'}\\n*Requirement:* ${requirement.trim()}`;
+    const whatsappUrl = `https://wa.me/919100112561?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+
     try {
       await submitEnquiry({
         name: name.trim(),
@@ -25,15 +32,15 @@ export const ContactView: React.FC<ContactViewProps> = ({ onSuccessToast }) => {
         enquiry_type: 'general',
         marketing_opt_in: marketingOptIn,
       });
-      const message = `Hello H. Gokaldas & Co.,\n\n*Product / Commercial Enquiry*\n*Name / Company:* ${name.trim()}\n*Phone / WhatsApp:* ${phone.trim() || 'Not provided'}\n*Requirement:* ${requirement.trim()}`;
-      window.location.href = `https://wa.me/919100112561?text=${encodeURIComponent(message)}`;
-      onSuccessToast('Your enquiry has been saved. WhatsApp is opening for direct contact.');
+      onSuccessToast('Enquiry saved successfully. WhatsApp has opened in a new tab.');
       setName('');
       setPhone('');
       setRequirement('');
       setMarketingOptIn(false);
     } catch (error) {
-      onSuccessToast(error instanceof Error ? error.message : 'Unable to save your enquiry. Please try again.');
+      // Keep form contents so the visitor can retry saving the enquiry.
+      console.error('[HGC contact] Database save failed; WhatsApp fallback opened.', error);
+      onSuccessToast('WhatsApp has opened with your enquiry. We could not save a copy to the website yet; please send the WhatsApp message to contact HGC.');
     } finally {
       setSubmitting(false);
     }
