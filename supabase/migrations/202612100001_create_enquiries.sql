@@ -34,6 +34,10 @@ create index if not exists enquiries_phone_idx
 
 alter table public.enquiries enable row level security;
 
+-- RLS policies do not replace SQL table privileges. Allow only INSERT
+-- from the public website; do not grant public read/update/delete access.
+grant insert on table public.enquiries to anon, authenticated;
+
 -- Public website visitors may submit a new enquiry only.
 drop policy if exists "Public can submit enquiries" on public.enquiries;
 create policy "Public can submit enquiries"
