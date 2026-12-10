@@ -386,35 +386,55 @@ export function parseUserQuery(
   };
 }
 
-// Filter the full catalog strictly according to parsed intent, color, and substrate
+// These are the HGC catalog's dye, colourant and pigment families.
+// Keep this allow-list explicit: a chemical must never enter a dye result set
+// merely because its product name or description contains a colour-related word.
+const COLORANT_CATEGORY_SLUGS = new Set([
+  'direct-dyes',
+  'acid-dyes',
+  'basic-dyes',
+  'napthols-and-base',
+  'vat-dyes',
+  'ucp-go-dyes',
+  'reactive-dyes',
+  'disperse-dyes',
+  'rapid-and-oil-colours',
+  'fluorescent-pigment',
+  'metal-oxide-and-inorganic-pigments',
+  'organic-pigment',
+  'fine-hc-pigment-emulsion',
+  'solvent-dyes',
+  'metal-powders',
+  'glitter-dg',
+  'food-supra',
+]);
+
+export function isColorantProduct(p: Product): boolean {
+  return COLORANT_CATEGORY_SLUGS.has((p.categorySlug || '').toLowerCase());
+}
+
+// Filter the full catalog strictly according to parsed intent, color, and substrate.
 export function filterCandidateCatalog(
   allProducts: Product[],
   parsed: ParsedQuery
 ): Product[] {
-  const { intent, targetColors, targetSubstrate, targetCategorySlug } = parsed;
+  const { intent, targetColors, targetCategorySlug } = parsed;
 
   return allProducts.filter(p => {
-    const isChem = isChemicalProduct(p);
+    const colorant = isColorantProduct(p);
+    const chemical = isChemicalProduct(p);
 
-    // Rule 1: Strict Intent Partitioning
-    if (intent === 'CHEMICAL') {
-      if (!isChem) return false;
-    } else if (intent === 'DYE_COLOR') {
-      if (isChem) return false;
-    }
+    // Hard partition: dye searches can only return products in known HGC
+    // dye/pigment categories; chemical searches can only return auxiliaries.
+    if (intent === 'DYE_COLOR' && !colorant) return false;
+    if (intent === 'CHEMICAL' && (!chemical || colorant)) return false;
 
-    // Rule 2: Explicit category filter if chosen
-    if (targetCategorySlug) {
-      if (p.categorySlug !== targetCategorySlug && p.sourceType.toLowerCase() !== targetCategorySlug.toLowerCase()) {
-        return false;
-      }
-    }
+    // An explicit category always wins and is matched by canonical slug.
+    if (targetCategorySlug && p.categorySlug !== targetCategorySlug) return false;
 
-    // Rule 3: Strict Color Matching for Dyes
+    // If a colour was requested, do not fill the result list with unrelated shades.
     if (intent === 'DYE_COLOR' && targetColors.length > 0) {
-      const prodColor = detectProductColor(p);
-      const matchesColor = targetColors.includes(prodColor);
-      if (!matchesColor) return false;
+      if (!targetColors.includes(detectProductColor(p))) return false;
     }
 
     return true;
