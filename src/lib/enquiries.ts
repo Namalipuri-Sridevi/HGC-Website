@@ -23,13 +23,13 @@ export async function submitEnquiry(input: EnquiryInput): Promise<{ id: string; 
   }
 
   const optedIn = input.marketing_opt_in === true;
-  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/enquiries?select=id,created_at`, {
+  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/enquiries`, {
     method: 'POST',
     headers: {
       apikey: anonKey,
       Authorization: `Bearer ${anonKey}`,
       'Content-Type': 'application/json',
-      Prefer: 'return=representation',
+      Prefer: 'return=minimal',
     },
     body: JSON.stringify({
       ...input,
@@ -46,9 +46,5 @@ export async function submitEnquiry(input: EnquiryInput): Promise<{ id: string; 
     throw new Error('We could not save your enquiry. Please try again or contact HGC directly.');
   }
 
-  const rows = await response.json();
-  if (!Array.isArray(rows) || !rows[0]?.id) {
-    throw new Error('The enquiry was not confirmed as saved. Please try again.');
-  }
-  return rows[0];
+  return { id: 'saved', created_at: new Date().toISOString() };
 }
