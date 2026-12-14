@@ -11,7 +11,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreProducts }) =
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Hero Row: Text on Left, Seamless Archival Artwork on Right on the SAME PLANE */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           
           {/* Left Column: Headline, Copy, Clean Action Button, Trust Badges */}
           <div className="lg:col-span-6 flex flex-col items-start z-10">
