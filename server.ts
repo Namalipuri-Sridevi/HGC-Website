@@ -47,7 +47,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 // AI-powered product finder endpoint supporting Groq, Gemini, and Domain Engine
 app.post('/api/ai-product-finder', async (req: Request, res: Response) => {
   try {
-    const { query, category, application, shade } = req.body || {};
+    const { query, category, dyeClasses = [], application, shade } = req.body || {};
     const userPrompt = (query || '').trim();
 
     if (!userPrompt && (!category || category === 'all') && (!application || application === 'all') && (!shade || shade === 'all')) {
@@ -63,7 +63,7 @@ app.post('/api/ai-product-finder', async (req: Request, res: Response) => {
     } = await import('./src/utils/productFinderEngine.ts');
 
     // 1. Strictly parse intent, target colors, and substrate
-    const parsed = parseUserQuery(userPrompt, category, application, shade);
+    const parsed = parseUserQuery(userPrompt, category, application, shade, dyeClasses);
     
     // 2. Strictly filter candidate pool:
     // - If DYE / COLOR: exclude all chemicals, keep only matching colors (if color requested)
@@ -76,7 +76,7 @@ app.post('/api/ai-product-finder', async (req: Request, res: Response) => {
 
     // If no qualified candidates matched (e.g. extreme mismatch), fallback safely
     if (rankedCandidates.length === 0) {
-      const fallbackResult = executeProductFinderSearch(userPrompt, category, application, shade);
+      const fallbackResult = executeProductFinderSearch(userPrompt, category, application, shade, dyeClasses);
       return res.json(fallbackResult);
     }
 
@@ -99,7 +99,7 @@ IMPORTANT APPLICATION RULES:
    - If the user is asking for DYES or COLOURS (e.g. yellow, blue, red, cotton dye, reactive, etc.): Recommend ONLY dyes or pigments matching that EXACT colour and use case. Under NO circumstances recommend chemicals or wrong colors.
    - If the user is asking for CHEMICALS or AUXILIARIES (e.g. softener, fixing agent, hydrosulphite, binder, thickener, salt, etc.): Recommend ONLY chemical auxiliaries. Under NO circumstances recommend dyes or pigments.
 2. Only select products from the provided Candidate Catalog. Never hallucinate IDs.
-3. Provide accurate technical dyebath recipes (temperatures, Glauber's salt dosage, Soda ash, pH, fastness) or chemical application rates.
+3. Do not invent product capabilities or technical process data absent from the catalog. If compatibility is not documented, do not recommend the product.
 
 Return valid JSON only with format:
 {
@@ -113,12 +113,12 @@ Return valid JSON only with format:
 Detected Intent: ${parsed.intent}
 Target Colors: ${parsed.targetColors.length > 0 ? parsed.targetColors.join(', ') : 'None specified'}
 Target Substrate: ${parsed.targetSubstrate || 'General'}
-Criteria: Category="${category || 'Any'}", Application="${application || 'Any'}", Shade="${shade || 'Any'}"
+Criteria: Categories="${JSON.stringify(category || [])}", Dye classes="${JSON.stringify(dyeClasses)}", Applications="${JSON.stringify(application || [])}", Shades="${JSON.stringify(shade || [])}"
 
 Available Candidate Products (strictly pre-filtered to matching class and color):
 ${JSON.stringify(sampleForPrompt, null, 1)}
 
-Select the best 3 to 6 product IDs exclusively from this candidate list and provide technical advice.`;
+Select only products that fit the requested shade and application from this candidate list. If fewer than 3 products genuinely match, return fewer. Never pad the list with weaker or unrelated products.`;
 
     // Try Groq AI first if GROQ_API_KEY is configured
     if (groqKey) {
@@ -149,10 +149,7 @@ Select the best 3 to 6 product IDs exclusively from this candidate list and prov
             // STRICT post-filter validation: ONLY allow IDs that exist in qualifiedCandidates!
             let matchedProducts = PRODUCTS.filter(p => matchedIds.includes(p.id) && qualifiedIds.has(p.id));
 
-            if (matchedProducts.length < 3) {
-              const extra = rankedCandidates.filter(p => !matchedProducts.some(m => m.id === p.id)).slice(0, 6 - matchedProducts.length);
-              matchedProducts = [...matchedProducts, ...extra];
-            }
+            if (matchedProducts.length === 0) matchedProducts = rankedCandidates.slice(0, 6);
 
             const fallbackAdvice = generateTechnicalAdvice(parsed, matchedProducts);
 
@@ -195,10 +192,7 @@ Select the best 3 to 6 product IDs exclusively from this candidate list and prov
         // STRICT post-filter validation: ONLY allow IDs that exist in qualifiedCandidates!
         let matchedProducts = PRODUCTS.filter(p => matchedIds.includes(p.id) && qualifiedIds.has(p.id));
 
-        if (matchedProducts.length < 3) {
-          const extra = rankedCandidates.filter(p => !matchedProducts.some(m => m.id === p.id)).slice(0, 6 - matchedProducts.length);
-          matchedProducts = [...matchedProducts, ...extra];
-        }
+        if (matchedProducts.length === 0) matchedProducts = rankedCandidates.slice(0, 6);
 
         const fallbackAdvice = generateTechnicalAdvice(parsed, matchedProducts);
 
@@ -220,7 +214,7 @@ Select the best 3 to 6 product IDs exclusively from this candidate list and prov
     }
 
     // Domain Engine Fallback (guaranteed 100% precision without external API keys)
-    const topProducts = rankedCandidates.slice(0, 12);
+    const topProducts = rankedCandidates.slice(0, 24);
     const domainAdvice = generateTechnicalAdvice(parsed, topProducts);
 
     return res.json({
