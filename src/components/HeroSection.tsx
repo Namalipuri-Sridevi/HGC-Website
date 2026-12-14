@@ -7,7 +7,7 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreProducts }) => {
   return (
-    <section className="relative overflow-hidden bg-white pt-0 pb-10 lg:pt-0 lg:pb-14 border-b border-stone-200/80">
+    <section className="relative overflow-hidden bg-white pt-6 pb-10 lg:pt-6 lg:pb-14 border-b border-stone-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Hero Row: Text on Left, Seamless Archival Artwork on Right on the SAME PLANE */}
