@@ -272,6 +272,7 @@ export function parseUserQuery(
     if (s.includes('violet') || s.includes('purple')) detectedColors.add('violet');
     if (s.includes('black') || s.includes('grey')) detectedColors.add('black');
     if (s.includes('brown')) detectedColors.add('brown');
+    if (s.includes('white')) detectedColors.add('white');
   }
 
   // Semantic query color checks
@@ -347,7 +348,7 @@ export function parseUserQuery(
   // 4. Intent Determination
   let intent: SearchIntent = 'GENERAL';
 
-  if (categories.some(v => ['chemicals-in-general','cht-india','starch-glucose'].includes(v))) {
+  if (categories.length > 0 && categories.every(v => ['chemicals-in-general','cht-india','starch-glucose'].includes(v))) {
     intent = 'CHEMICAL';
   } else if (categories.length > 0) {
     intent = 'DYE_COLOR';
@@ -442,8 +443,8 @@ export function filterCandidateCatalog(
       const slug = (p.categorySlug || '').toLowerCase();
       const classMatchers: Record<string, string[]> = {
         'Direct Dyes':['direct'], 'Acid Dyes':['acid'], 'Basic Dyes':['basic'], 'VAT Dyes':['vat'],
-        'Reactive HE (High Exhaust)':['reactive he'], 'Reactive ME (Low Temp)':['reactive me'],
-        'Reactive M (Cold Brand)':['reactive m'], 'Reactive H (Hot Brand)':['reactive h'],
+        'Reactive HE (High Exhaust)':['reactive he='], 'Reactive ME (Low Temp)':['reactive me='],
+        'Reactive M (Cold Brand)':['reactive m='], 'Reactive H (Hot Brand)':['reactive h='],
         'Disperse Dyes':['disperse'], 'UCP GO Dyes':['ucp go'], 'Napthols & Fast Bases':['napthol','base'],
         'Solvent Dyes':['solvent'], 'Pigments & Emulsions':['pigment','emulsion']
       };
