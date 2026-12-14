@@ -10,6 +10,7 @@ export interface FinderFilters {
 
 interface Props {
   initialQuery?: string;
+  initialFilters?: FinderFilters;
   onSearch: (query: string, filters: FinderFilters) => void;
   compact?: boolean;
 }
@@ -27,9 +28,9 @@ const SHADES = ['Yellow','Orange','Red','Pink','Blue','Navy','Violet','Green','B
 
 export const EMPTY_FINDER_FILTERS: FinderFilters = { categories: [], dyeClasses: [], applications: [], shades: [] };
 
-export const ProductFinderControls: React.FC<Props> = ({ initialQuery = '', onSearch, compact = false }) => {
+export const ProductFinderControls: React.FC<Props> = ({ initialQuery = '', initialFilters = EMPTY_FINDER_FILTERS, onSearch, compact = false }) => {
   const [query, setQuery] = useState(initialQuery);
-  const [filters, setFilters] = useState<FinderFilters>(EMPTY_FINDER_FILTERS);
+  const [filters, setFilters] = useState<FinderFilters>(initialFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const groups = [
