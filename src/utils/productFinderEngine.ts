@@ -166,10 +166,13 @@ export function detectProductColor(p: Product): ColorFamily {
 
   if (
     text.includes('SCARLET') ||
-    text.includes('CRIMSON') ||
-    text.includes('RUBINE') ||
+    text.includes('MAROON') ||
+    text.includes('BURGUNDY') ||
     text.includes('BORDEAUX') ||
     text.includes('BORDUEX') ||
+    text.includes('WINE RED') ||
+    text.includes('CRIMSON') ||
+    text.includes('RUBINE') ||
     text.includes('MAGENTA') ||
     text.includes('PINK') ||
     text.includes('ROSE') ||
