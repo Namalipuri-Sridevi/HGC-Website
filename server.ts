@@ -58,7 +58,6 @@ app.post('/api/ai-product-finder', async (req: Request, res: Response) => {
       parseUserQuery,
       filterCandidateCatalog,
       rankCandidates,
-      generateTechnicalAdvice,
       executeProductFinderSearch,
     } = await import('./src/utils/productFinderEngine.ts');
 
@@ -93,20 +92,20 @@ app.post('/api/ai-product-finder', async (req: Request, res: Response) => {
 
     const qualifiedIds = new Set(qualifiedCandidates.map(p => p.id));
 
-    const systemInstruction = `You are the chief technical dye chemist and application consultant for H. Gokaldas & Co. (established 1963 in Hyderabad & Secunderabad, India).
-IMPORTANT APPLICATION RULES:
-1. STRICT PRODUCT CATEGORIZATION:
-   - If the user is asking for DYES or COLOURS (e.g. yellow, blue, red, cotton dye, reactive, etc.): Recommend ONLY dyes or pigments matching that EXACT colour and use case. Under NO circumstances recommend chemicals or wrong colors.
-   - If the user is asking for CHEMICALS or AUXILIARIES (e.g. softener, fixing agent, hydrosulphite, binder, thickener, salt, etc.): Recommend ONLY chemical auxiliaries. Under NO circumstances recommend dyes or pigments.
-2. Only select products from the provided Candidate Catalog. Never hallucinate IDs.
-3. Do not invent product capabilities or technical process data absent from the catalog. If compatibility is not documented, do not recommend the product.
+    const systemInstruction = `You are the HGC catalogue product-matching assistant.
+Your task is to rank only the supplied candidate products for the user's request.
+RULES:
+1. Respect the detected colour, substrate/application, product category and dye class exactly.
+2. Never recommend a product outside the supplied candidate list.
+3. Never infer a product's application or compatibility from its colour name alone.
+4. If the catalogue does not document a requested compatibility, do not claim it is suitable. Prefer returning fewer products or no products over a false match.
+5. Do not provide dye recipes, dosage, temperature, pH, fastness, certification, safety or performance claims. These must come from verified product documentation, not inference.
+6. Return only product IDs that genuinely fit all stated constraints.
 
-Return valid JSON only with format:
+Return valid JSON only:
 {
-  "recommendationSummary": "Concise 1-2 sentence recommendation specifying the matched shade/chemical",
-  "matchedProductIds": ["id1", "id2", ...],
-  "technicalAdvice": "Practical recipe with temperatures, salt/alkali dosage, and process steps",
-  "suitabilityExplanation": "Why these products are strictly suitable for this substrate and shade"
+  "recommendationSummary": "A short factual description of the catalogue match, without unsupported claims",
+  "matchedProductIds": ["id1", "id2"]
 }`;
 
     const promptText = `User Query: "${userPrompt || 'Recommend suitable products'}"
@@ -151,8 +150,7 @@ Select only products that fit the requested shade and application from this cand
 
             if (matchedProducts.length === 0) matchedProducts = rankedCandidates.slice(0, 6);
 
-            const fallbackAdvice = generateTechnicalAdvice(parsed, matchedProducts);
-
+        
             return res.json({
               success: true,
               aiPowered: true,
@@ -160,9 +158,9 @@ Select only products that fit the requested shade and application from this cand
               intent: parsed.intent,
               detectedColors: parsed.targetColors,
               detectedSubstrate: parsed.targetSubstrate,
-              summary: parsedAi.recommendationSummary || fallbackAdvice.summary,
-              technicalAdvice: parsedAi.technicalAdvice || fallbackAdvice.technicalAdvice,
-              suitabilityExplanation: parsedAi.suitabilityExplanation || fallbackAdvice.suitabilityExplanation,
+              summary: parsedAi.recommendationSummary || 'Products matched against the available HGC catalogue.',
+              technicalAdvice: '',
+              suitabilityExplanation: '',
               products: matchedProducts,
             });
           }
@@ -194,7 +192,6 @@ Select only products that fit the requested shade and application from this cand
 
         if (matchedProducts.length === 0) matchedProducts = rankedCandidates.slice(0, 6);
 
-        const fallbackAdvice = generateTechnicalAdvice(parsed, matchedProducts);
 
         return res.json({
           success: true,
@@ -203,9 +200,9 @@ Select only products that fit the requested shade and application from this cand
           intent: parsed.intent,
           detectedColors: parsed.targetColors,
           detectedSubstrate: parsed.targetSubstrate,
-          summary: parsedAi.recommendationSummary || fallbackAdvice.summary,
-          technicalAdvice: parsedAi.technicalAdvice || fallbackAdvice.technicalAdvice,
-          suitabilityExplanation: parsedAi.suitabilityExplanation || fallbackAdvice.suitabilityExplanation,
+          summary: parsedAi.recommendationSummary || 'Products matched against the available HGC catalogue.',
+          technicalAdvice: '',
+          suitabilityExplanation: '',
           products: matchedProducts,
         });
       } catch (geminiError) {
@@ -215,7 +212,6 @@ Select only products that fit the requested shade and application from this cand
 
     // Domain Engine Fallback (guaranteed 100% precision without external API keys)
     const topProducts = rankedCandidates.slice(0, 24);
-    const domainAdvice = generateTechnicalAdvice(parsed, topProducts);
 
     return res.json({
       success: true,
@@ -224,9 +220,9 @@ Select only products that fit the requested shade and application from this cand
       intent: parsed.intent,
       detectedColors: parsed.targetColors,
       detectedSubstrate: parsed.targetSubstrate,
-      summary: domainAdvice.summary,
-      technicalAdvice: domainAdvice.technicalAdvice,
-      suitabilityExplanation: domainAdvice.suitabilityExplanation,
+      summary: 'Products matched against the available HGC catalogue.',
+      technicalAdvice: '',
+      suitabilityExplanation: '',
       products: topProducts,
     });
   } catch (err: any) {
