@@ -350,7 +350,7 @@ export function parseUserQuery(
 
   if (categories.length > 0 && categories.every(v => ['chemicals-in-general','cht-india','starch-glucose'].includes(v))) {
     intent = 'CHEMICAL';
-  } else if (categories.length > 0) {
+  } else if (categories.length > 0 && categories.every(v => !['chemicals-in-general','cht-india','starch-glucose'].includes(v))) {
     intent = 'DYE_COLOR';
   } else if (hasChemicalKeyword && !hasDyeKeyword && !hasColor) {
     // Pure chemical query
