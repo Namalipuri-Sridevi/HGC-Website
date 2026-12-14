@@ -1,4 +1,4 @@
-import { PRODUCTS } from '../data/catalog.ts';
+import { PRODUCTS, CATEGORIES } from '../data/catalog.ts';
 import type { Product } from '../data/catalog.ts';
 
 export type SearchIntent = 'DYE_COLOR' | 'CHEMICAL' | 'GENERAL';
@@ -22,6 +22,9 @@ export interface ParsedQuery {
   targetColors: ColorFamily[];
   targetSubstrate?: string;
   targetCategorySlug?: string;
+  targetCategorySlugs?: string[];
+  targetApplications?: string[];
+  targetDyeClasses?: string[];
   specificKeywords: string[];
 }
 
@@ -244,18 +247,22 @@ export function detectProductColor(p: Product): ColorFamily {
 // Parse natural language user query into strict intent, color, and substrate
 export function parseUserQuery(
   rawQuery: string,
-  categoryFilter?: string,
-  applicationFilter?: string,
-  shadeFilter?: string
+  categoryFilter?: string | string[],
+  applicationFilter?: string | string[],
+  shadeFilter?: string | string[],
+  dyeClassFilter?: string[]
 ): ParsedQuery {
   const q = rawQuery.toLowerCase();
+  const categories = (Array.isArray(categoryFilter) ? categoryFilter : categoryFilter && categoryFilter !== 'all' ? [categoryFilter] : []).filter(Boolean);
+  const applications = (Array.isArray(applicationFilter) ? applicationFilter : applicationFilter && applicationFilter !== 'all' ? [applicationFilter] : []).filter(Boolean);
+  const shades = (Array.isArray(shadeFilter) ? shadeFilter : shadeFilter && shadeFilter !== 'all' ? [shadeFilter] : []).filter(Boolean);
   const words = q.split(/[\s,./;:!?"'()\[\]{}]+/).filter(w => w.length > 0);
 
   // 1. Color extraction
   const detectedColors: Set<ColorFamily> = new Set();
 
-  if (shadeFilter && shadeFilter !== 'all') {
-    const s = shadeFilter.toLowerCase();
+  if (shades.length > 0) {
+    const s = shades.join(' ').toLowerCase();
     if (s.includes('yellow')) detectedColors.add('yellow');
     if (s.includes('orange')) detectedColors.add('orange');
     if (s.includes('red') || s.includes('scarlet')) detectedColors.add('red');
@@ -340,9 +347,9 @@ export function parseUserQuery(
   // 4. Intent Determination
   let intent: SearchIntent = 'GENERAL';
 
-  if (categoryFilter === 'chemicals-in-general' || categoryFilter === 'cht-india' || categoryFilter === 'starch-glucose') {
+  if (categories.some(v => ['chemicals-in-general','cht-india','starch-glucose'].includes(v))) {
     intent = 'CHEMICAL';
-  } else if (categoryFilter && categoryFilter !== 'all') {
+  } else if (categories.length > 0) {
     intent = 'DYE_COLOR';
   } else if (hasChemicalKeyword && !hasDyeKeyword && !hasColor) {
     // Pure chemical query
@@ -356,8 +363,8 @@ export function parseUserQuery(
 
   // 5. Substrate / Application extraction
   let targetSubstrate: string | undefined;
-  if (applicationFilter && applicationFilter !== 'all') {
-    targetSubstrate = applicationFilter.toLowerCase();
+  if (applications.length === 1) {
+    targetSubstrate = applications[0].toLowerCase();
   } else {
     if (q.includes('cotton') || q.includes('knit') || q.includes('viscose') || q.includes('rayon') || q.includes('linen') || q.includes('jute') || q.includes('denim') || q.includes('towel')) {
       targetSubstrate = 'cotton';
@@ -381,7 +388,10 @@ export function parseUserQuery(
     intent,
     targetColors: Array.from(detectedColors),
     targetSubstrate,
-    targetCategorySlug: categoryFilter && categoryFilter !== 'all' ? categoryFilter : undefined,
+    targetCategorySlug: categories.length === 1 ? categories[0] : undefined,
+    targetCategorySlugs: categories,
+    targetApplications: applications,
+    targetDyeClasses: dyeClassFilter || [],
     specificKeywords: words,
   };
 }
@@ -391,7 +401,7 @@ export function filterCandidateCatalog(
   allProducts: Product[],
   parsed: ParsedQuery
 ): Product[] {
-  const { intent, targetColors, targetSubstrate, targetCategorySlug } = parsed;
+  const { intent, targetColors, targetSubstrate, targetCategorySlug, targetCategorySlugs, targetApplications, targetDyeClasses } = parsed;
 
   return allProducts.filter(p => {
     const isChem = isChemicalProduct(p);
@@ -404,10 +414,40 @@ export function filterCandidateCatalog(
     }
 
     // Rule 2: Explicit category filter if chosen
-    if (targetCategorySlug) {
-      if (p.categorySlug !== targetCategorySlug && p.sourceType.toLowerCase() !== targetCategorySlug.toLowerCase()) {
-        return false;
-      }
+    if (targetCategorySlugs?.length) {
+      if (!targetCategorySlugs.includes(p.categorySlug)) return false;
+    } else if (targetCategorySlug && p.categorySlug !== targetCategorySlug) return false;
+
+    const categoryInfo = CATEGORIES.find(c => c.slug === p.categorySlug);
+    const applicationText = (categoryInfo?.application || '').toLowerCase();
+    const appTokens: Record<string, string[]> = {
+      'cotton & cellulosic': ['cotton','cellulosic','viscose','rayon','linen','jute'],
+      'silk & wool': ['silk','wool','nylon'],
+      'polyester & synthetic': ['polyester','synthetic','acetate'],
+      'leather & tannery': ['leather','tannery'],
+      'paper & packaging': ['paper','packaging','pulp'],
+      'paints & coatings': ['paint','coating','lacquer'],
+      'textile printing & inks': ['textile printing','printing','ink'],
+      'food & beverages': ['food','beverage','confectionery'],
+      'plastics & polymers': ['plastic','polymer','masterbatch'],
+    };
+    const requiredApps = targetApplications?.length ? targetApplications : targetSubstrate ? [targetSubstrate] : [];
+    if (requiredApps.length) {
+      const compatible = requiredApps.some(app => (appTokens[app.toLowerCase()] || [app.toLowerCase()]).some(token => applicationText.includes(token)));
+      if (!compatible) return false;
+    }
+
+    if (targetDyeClasses?.length) {
+      const source = (p.sourceType || '').toLowerCase();
+      const slug = (p.categorySlug || '').toLowerCase();
+      const classMatchers: Record<string, string[]> = {
+        'Direct Dyes':['direct'], 'Acid Dyes':['acid'], 'Basic Dyes':['basic'], 'VAT Dyes':['vat'],
+        'Reactive HE (High Exhaust)':['reactive he'], 'Reactive ME (Low Temp)':['reactive me'],
+        'Reactive M (Cold Brand)':['reactive m'], 'Reactive H (Hot Brand)':['reactive h'],
+        'Disperse Dyes':['disperse'], 'UCP GO Dyes':['ucp go'], 'Napthols & Fast Bases':['napthol','base'],
+        'Solvent Dyes':['solvent'], 'Pigments & Emulsions':['pigment','emulsion']
+      };
+      if (!targetDyeClasses.some(cls => (classMatchers[cls] || [cls.toLowerCase()]).some(token => source.includes(token) || slug.includes(token.replace(/ /g,'-'))))) return false;
     }
 
     // Rule 3: Strict Color Matching for Dyes
@@ -585,11 +625,12 @@ export function generateTechnicalAdvice(
 // Master execution pipeline
 export function executeProductFinderSearch(
   query: string,
-  categoryFilter?: string,
-  applicationFilter?: string,
-  shadeFilter?: string
+  categoryFilter?: string | string[],
+  applicationFilter?: string | string[],
+  shadeFilter?: string | string[],
+  dyeClassFilter?: string[]
 ): EngineResult {
-  const parsed = parseUserQuery(query, categoryFilter, applicationFilter, shadeFilter);
+  const parsed = parseUserQuery(query, categoryFilter, applicationFilter, shadeFilter, dyeClassFilter);
   const candidates = filterCandidateCatalog(PRODUCTS, parsed);
   const ranked = rankCandidates(candidates, parsed);
   const finalProducts = ranked.slice(0, 12);
