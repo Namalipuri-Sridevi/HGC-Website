@@ -23,6 +23,7 @@ import { SampleRequestModal } from './components/SampleRequestModal.tsx';
 import { QuickSearchModal } from './components/QuickSearchModal.tsx';
 import { GetInTouchModal } from './components/GetInTouchModal.tsx';
 import { Product, PRODUCTS } from './data/catalog.ts';
+import { FinderFilters, EMPTY_FINDER_FILTERS } from './components/ProductFinderControls.tsx';
 
 export type AppView = 'home' | 'products' | 'category' | 'product' | 'finder' | 'blogs' | 'contact';
 
@@ -31,6 +32,7 @@ export default function App() {
   const [selectedCategorySlug, setSelectedCategorySlug] = useState<string>('basic-dyes');
   const [activeProduct, setActiveProduct] = useState<Product>(PRODUCTS[0]);
   const [finderQuery, setFinderQuery] = useState<string>('');
+  const [finderFilters, setFinderFilters] = useState<FinderFilters>(EMPTY_FINDER_FILTERS);
 
   // Modals state
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
@@ -83,8 +85,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleFinderSearchFromBanner = (params: { query: string; category: string; dyeClass: string; application: string; shade: string }) => {
-    setFinderQuery(params.query || `${params.application !== 'all' ? params.application : ''} ${params.shade !== 'all' ? params.shade : ''}`.trim());
+  const handleFinderSearchFromBanner = (params: { query: string; filters: FinderFilters }) => {
+    setFinderQuery(params.query);
+    setFinderFilters(params.filters);
     setCurrentView('finder');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -184,6 +187,7 @@ export default function App() {
         {currentView === 'finder' && (
           <AiProductFinderView
             initialQuery={finderQuery}
+            initialFilters={finderFilters}
             onSelectProduct={handleSelectProduct}
             onRequestSample={handleOpenSampleRequest}
           />
