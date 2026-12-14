@@ -25,6 +25,7 @@ export interface ParsedQuery {
   targetCategorySlugs?: string[];
   targetApplications?: string[];
   targetDyeClasses?: string[];
+  colorConflict?: boolean;
   specificKeywords: string[];
 }
 
@@ -275,12 +276,16 @@ export function parseUserQuery(
     if (s.includes('white')) detectedColors.add('white');
   }
 
+  // Keep query colour separate so a contradictory shade filter never broadens results.
+  const filterColors = new Set(detectedColors);
+  const queryColors = new Set<ColorFamily>();
+
   // Semantic query color checks
   if (q.includes('yellow') || q.includes('gold') || q.includes('golden') || q.includes('lemon')) {
-    detectedColors.add('yellow');
+    queryColors.add('yellow');
   }
   if (q.includes('orange') || q.includes('amber')) {
-    detectedColors.add('orange');
+    queryColors.add('orange');
   }
   if (
     q.includes('red') ||
@@ -293,7 +298,7 @@ export function parseUserQuery(
     q.includes('rose') ||
     q.includes('magenta')
   ) {
-    detectedColors.add('red');
+    queryColors.add('red');
   }
   if (
     q.includes('blue') ||
@@ -303,22 +308,33 @@ export function parseUserQuery(
     q.includes('sky blue') ||
     q.includes('royal blue')
   ) {
-    detectedColors.add('blue');
+    queryColors.add('blue');
   }
   if (q.includes('green') || q.includes('olive')) {
-    detectedColors.add('green');
+    queryColors.add('green');
   }
   if (q.includes('violet') || q.includes('purple') || q.includes('lilac') || q.includes('mauve')) {
-    detectedColors.add('violet');
+    queryColors.add('violet');
   }
   if (q.includes('brown') || q.includes('chocolate') || q.includes('khaki') || q.includes('khakhi')) {
-    detectedColors.add('brown');
+    queryColors.add('brown');
   }
   if (q.includes('black') || q.includes('grey') || q.includes('gray') || q.includes('charcoal')) {
-    detectedColors.add('black');
+    queryColors.add('black');
   }
   if (q.includes('white')) {
-    detectedColors.add('white');
+    queryColors.add('white');
+  }
+
+  // Apply shade filters and natural-language shade requests as an intersection when both exist.
+  let colorConflict = false;
+  if (filterColors.size > 0 && queryColors.size > 0) {
+    const matchingColors = [...queryColors].filter(color => filterColors.has(color));
+    detectedColors.clear();
+    matchingColors.forEach(color => detectedColors.add(color));
+    colorConflict = matchingColors.length === 0;
+  } else if (queryColors.size > 0) {
+    queryColors.forEach(color => detectedColors.add(color));
   }
 
   // 2. Chemical keywords
@@ -393,6 +409,7 @@ export function parseUserQuery(
     targetCategorySlugs: categories,
     targetApplications: applications,
     targetDyeClasses: dyeClassFilter || [],
+    colorConflict,
     specificKeywords: words,
   };
 }
@@ -405,6 +422,7 @@ export function filterCandidateCatalog(
   const { intent, targetColors, targetSubstrate, targetCategorySlug, targetCategorySlugs, targetApplications, targetDyeClasses } = parsed;
 
   return allProducts.filter(p => {
+    if (parsed.colorConflict) return false;
     const isChem = isChemicalProduct(p);
 
     // Rule 1: Strict Intent Partitioning
